@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบเช็คอินออนไลน์</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;700&display=swap');
+        body {
+            font-family: 'Sarabun', sans-serif;
+            background-color: #f0f4f8;
+        }
+        .container {
+            max-width: 900px;
+        }
+        .app-container {
+            background: #ffffff;
+            border-radius: 1rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+        .input-group {
+            margin-bottom: 1rem;
+        }
+        label {
+            font-weight: 500;
+            color: #4b5563;
+        }
+        input[type="text"], input[type="time"], input[type="number"], textarea {
+            width: 100%;
+            padding: 0.75rem;
+            border-radius: 0.5rem;
+            border: 1px solid #d1d5db;
+            background-color: #f9fafb;
+            transition: all 0.2s;
+        }
+        input:focus, textarea:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+        }
+        .btn {
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.5rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .btn-primary {
+            background-color: #3b82f6;
+            color: #ffffff;
+            box-shadow: 0 2px 4px rgba(59, 130, 246, 0.4);
+        }
+        .btn-primary:hover {
+            background-color: #2563eb;
+        }
+        .btn-secondary {
+            background-color: #e5e7eb;
+            color: #4b5563;
+        }
+        .btn-secondary:hover {
+            background-color: #d1d5db;
+        }
+        .summary-item {
+            padding: 1rem;
+            border-bottom: 1px solid #e5e7eb;
+            display: flex;
+            gap: 1rem;
+        }
+        .summary-item:last-child {
+            border-bottom: none;
+        }
+        .summary-item h3 {
+            font-weight: 600;
+            color: #1f2937;
+        }
+        .summary-item span {
+            color: #4b5563;
+        }
+        .loading-indicator {
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-top: 4px solid #fff;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        #messageBox {
+            position: fixed;
+            top: 2rem;
+            right: 2rem;
+            padding: 1rem 1.5rem;
+            border-radius: 0.5rem;
+            color: white;
+            z-index: 1000;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            display: none;
+            opacity: 0;
+            transition: opacity 0.5s ease-in-out;
+        }
+        #messageBox.success { background-color: #10b981; }
+        #messageBox.error { background-color: #ef4444; }
+        .user-id-container {
+            background-color: #e5e7eb;
+            border-radius: 0.5rem;
+            padding: 0.5rem 1rem;
+            font-size: 0.875rem;
+            color: #4b5563;
+            word-break: break-all;
+        }
+        .delete-btn {
+            background-color: #ef4444;
+            color: #ffffff;
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+        .delete-btn:hover {
+            background-color: #dc2626;
+        }
+
+        /* Custom Modal styles for delete confirmation */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1001;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0,0,0,0.4);
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-content {
+            background-color: #fefefe;
+            padding: 2rem;
+            border-radius: 0.5rem;
+            text-align: center;
+            width: 90%;
+            max-width: 400px;
+        }
+        .modal-header {
+            font-size: 1.5rem;
+            font-weight: bold;
+            margin-bottom: 1rem;
+        }
+        .modal-body {
+            margin-bottom: 1.5rem;
+        }
+        .modal-footer {
+            display: flex;
+            justify-content: space-around;
+        }
+        .image-preview-container {
+            margin-top: 1rem;
+            display: flex;
+            justify-content: center;
+        }
+        .image-preview {
+            max-width: 100%;
+            max-height: 200px;
+            border-radius: 0.5rem;
+        }
+    </style>
+</head>
+<body class="p-6">
+
+<div id="app" class="container mx-auto app-container p-8">
+    <!-- UI for Firestore status -->
+    <div class="flex justify-between items-center mb-6">
+        <h1 class="text-3xl font-bold text-gray-800">ระบบเช็คอินออนไลน์</h1>
+        <div id="authStatus" class="flex items-center space-x-2 text-sm text-gray-500">
+            <div id="loadingSpinner" class="animate-spin h-5 w-5 border-4 border-blue-500 border-t-transparent rounded-full"></div>
+            <span>กำลังเชื่อมต่อ...</span>
+        </div>
+    </div>
+    
+    <!-- User ID display -->
+    <div class="mb-6">
+        <p class="text-sm text-gray-500 mb-2">รหัสผู้ใช้งาน (userId) สำหรับการเก็บข้อมูล:</p>
+        <div id="userIdDisplay" class="user-id-container"></div>
+    </div>
+    
+    <!-- Navigation Buttons -->
+    <div class="flex justify-center space-x-4 mb-6">
+        <button id="showFormBtn" class="btn btn-primary">เช็คอินใหม่</button>
+        <button id="showListBtn" class="btn btn-secondary">ดูข้อมูลทั้งหมด</button>
+    </div>
+    
+    <!-- Check-in Form -->
+    <div id="formContainer" class="hidden">
+        <h2 class="text-2xl font-bold mb-4 text-gray-800">แบบฟอร์มเช็คอินใหม่</h2>
+        
+        <form id="checkinForm" class="space-y-6">
+            <div class="input-group">
+                <label for="guestName" class="block mb-2">ชื่อผู้เข้าพัก</label>
+                <input type="text" id="guestName" name="guestName" required>
+            </div>
+            <div class="input-group">
+                <label for="bookingName" class="block mb-2">จองในนาม</label>
+                <input type="text" id="bookingName" name="bookingName" required>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                <div class="input-group">
+                    <label for="checkinTime" class="block mb-2">เช็คอินเวลา</label>
+                    <input type="time" id="checkinTime" name="checkinTime" required>
+                </div>
+                <div class="input-group">
+                    <label for="roomNumber" class="block mb-2">ห้องพักเลขที่</label>
+                    <input type="text" id="roomNumber" name="roomNumber" required>
+                </div>
+            </div>
+            <div class="input-group">
+                <label for="breakfastTime" class="block mb-2">เวลาอาหารเช้า (ถ้ามี)</label>
+                <input type="time" id="breakfastTime" name="breakfastTime">
+            </div>
+            <div class="input-group">
+                <label for="imageFile" class="block mb-2">แนบรูปภาพ (ถ้ามี)</label>
+                <input type="file" id="imageFile" name="imageFile" accept="image/*">
+                <div id="imagePreviewContainer" class="image-preview-container hidden">
+                    <img id="imagePreview" class="image-preview" src="#" alt="Image Preview">
+                </div>
+            </div>
+            <hr class="border-t border-gray-200 my-6">
+            <div class="input-group">
+                <label for="totalAmount" class="block mb-2">ยอดรวม</label>
+                <input type="number" id="totalAmount" name="totalAmount" step="0.01" required>
+            </div>
+            <div class="input-group">
+                <label class="block mb-2">ยอดชำระ ณ วันเช็คอิน</label>
+                <div class="flex items-center space-x-4">
+                    <input type="number" id="paidTransfer" name="paidTransfer" class="w-1/2" placeholder="โอน จำนวน..." step="0.01">
+                    <input type="number" id="paidCash" name="paidCash" class="w-1/2" placeholder="เงินสด จำนวน..." step="0.01">
+                </div>
+            </div>
+            <div class="input-group">
+                <label class="block mb-2">ยอดมัดจำกุญแจ</label>
+                <div class="flex items-center space-x-4">
+                    <input type="number" id="depositTransfer" name="depositTransfer" class="w-1/2" placeholder="โอน จำนวน..." step="0.01">
+                    <input type="number" id="depositCash" name="depositCash" class="w-1/2" placeholder="เงินสด จำนวน..." step="0.01">
+                </div>
+            </div>
+            <div class="input-group">
+                <label for="notes" class="block mb-2">หมายเหตุ</label>
+                <textarea id="notes" name="notes" rows="3"></textarea>
+            </div>
+            <button type="submit" id="submitBtn" class="btn btn-primary w-full mt-4">
+                <span id="submitText">บันทึกข้อมูล</span>
+                <span id="submitLoading" class="loading-indicator hidden"></span>
+            </button>
+        </form>
+    </div>
+
+    <!-- Check-in List -->
+    <div id="listContainer" class="hidden">
+        <h2 class="text-2xl font-bold mb-4 text-gray-800">รายการเช็คอินทั้งหมด</h2>
+        <div id="checkinList" class="space-y-4">
+            <!-- Check-in items will be rendered here -->
+            <div class="text-center text-gray-500 py-8" id="emptyState">ไม่มีข้อมูลเช็คอินที่บันทึกไว้</div>
+        </div>
+    </div>
+</div>
+
+<!-- Message Box -->
+<div id="messageBox"></div>
+
+<!-- Custom Modal for Delete Confirmation -->
+<div id="deleteModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">ยืนยันการลบข้อมูล</div>
+        <div class="modal-body">คุณต้องการลบรายการนี้ใช่ไหม? การกระทำนี้ไม่สามารถยกเลิกได้</div>
+        <div class="modal-footer">
+            <button id="cancelDeleteBtn" class="btn btn-secondary">ยกเลิก</button>
+            <button id="confirmDeleteBtn" class="delete-btn">ยืนยันการลบ</button>
+        </div>
+    </div>
+</div>
+
+<script type="module">
+    // Firebase SDKs
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, collection, addDoc, onSnapshot, query, doc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { getStorage, ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-storage.js";
+
+    // Global variables for Firebase
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+    const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
+    const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+    let db;
+    let auth;
+    let storage;
+    let userId;
+    let retryDelay = 1000; // Initial retry delay in milliseconds
+
+    const formContainer = document.getElementById('formContainer');
+    const listContainer = document.getElementById('listContainer');
+    const showFormBtn = document.getElementById('showFormBtn');
+    const showListBtn = document.getElementById('showListBtn');
+    const checkinForm = document.getElementById('checkinForm');
+    const checkinList = document.getElementById('checkinList');
+    const userIdDisplay = document.getElementById('userIdDisplay');
+    const authStatus = document.getElementById('authStatus');
+    const emptyState = document.getElementById('emptyState');
+    const messageBox = document.getElementById('messageBox');
+    const submitBtn = document.getElementById('submitBtn');
+    const submitText = document.getElementById('submitText');
+    const submitLoading = document.getElementById('submitLoading');
+    const deleteModal = document.getElementById('deleteModal');
+    const cancelDeleteBtn = document.getElementById('cancelDeleteBtn');
+    const confirmDeleteBtn = document.getElementById('confirmDeleteBtn');
+    const imageFile = document.getElementById('imageFile');
+    const imagePreview = document.getElementById('imagePreview');
+    const imagePreviewContainer = document.getElementById('imagePreviewContainer');
+
+    // --- Firebase Initialization and Authentication with Exponential Backoff ---
+    async function initializeFirebase() {
+        if (Object.keys(firebaseConfig).length === 0) {
+            authStatus.innerHTML = `<span class="text-red-600">การเชื่อมต่อล้มเหลว: ไม่พบการตั้งค่า Firebase</span>`;
+            document.getElementById('loadingSpinner').classList.add('hidden');
+            showMessage("ข้อผิดพลาด: ไม่สามารถเชื่อมต่อฐานข้อมูลได้ กรุณาลองอัปโหลดใหม่", "error");
+            return;
+        }
+
+        try {
+            const app = initializeApp(firebaseConfig);
+            auth = getAuth(app);
+            db = getFirestore(app);
+            storage = getStorage(app);
+
+            onAuthStateChanged(auth, async (user) => {
+                if (user) {
+                    userId = user.uid;
+                    userIdDisplay.textContent = userId;
+                    authStatus.innerHTML = `<span class="text-green-600">เชื่อมต่อแล้ว</span>`;
+                    showForm();
+                    setupRealtimeListener();
+                } else {
+                    authStatus.innerHTML = `<span class="text-yellow-600">กำลังเชื่อมต่อ...</span>`;
+                    await authenticate();
+                }
+            });
+        } catch (error) {
+            console.error("Firebase Initialization Error:", error);
+            authStatus.innerHTML = `<span class="text-red-600">การเชื่อมต่อล้มเหลว</span>`;
+            showMessage("ข้อผิดพลาด: ไม่สามารถเชื่อมต่อ Firebase ได้", "error");
+        }
+    }
+
+    async function authenticate() {
+        try {
+            if (initialAuthToken) {
+                await signInWithCustomToken(auth, initialAuthToken);
+            } else {
+                await signInAnonymously(auth);
+            }
+            retryDelay = 1000; // Reset retry delay on successful connection
+        } catch (error) {
+            console.error("Firebase Auth Error:", error);
+            retryDelay = Math.min(retryDelay * 2, 60000); // Max delay of 60 seconds
+            authStatus.innerHTML = `<span class="text-yellow-600">การเชื่อมต่อล้มเหลว กำลังลองใหม่ใน ${retryDelay / 1000} วินาที...</span>`;
+            setTimeout(authenticate, retryDelay);
+        }
+    }
+
+    // Call the initialization function when the script loads
+    initializeFirebase();
+
+    // --- UI State Management ---
+    function showForm() {
+        formContainer.classList.remove('hidden');
+        listContainer.classList.add('hidden');
+        showFormBtn.classList.remove('btn-secondary');
+        showFormBtn.classList.add('btn-primary');
+        showListBtn.classList.remove('btn-primary');
+        showListBtn.classList.add('btn-secondary');
+    }
+
+    function showList() {
+        formContainer.classList.add('hidden');
+        listContainer.classList.remove('hidden');
+        showFormBtn.classList.remove('btn-primary');
+        showFormBtn.classList.add('btn-secondary');
+        showListBtn.classList.remove('btn-secondary');
+        showListBtn.classList.add('btn-primary');
+    }
+
+    showFormBtn.addEventListener('click', showForm);
+    showListBtn.addEventListener('click', showList);
+
+    // Handle image preview
+    imageFile.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                imagePreview.src = e.target.result;
+                imagePreviewContainer.classList.remove('hidden');
+            };
+            reader.readAsDataURL(file);
+        } else {
+            imagePreview.src = '#';
+            imagePreviewContainer.classList.add('hidden');
+        }
+    });
+
+    // --- Data Submission and Real-time Updates ---
+    async function saveCheckin(formData, imageFile) {
+        if (!userId) {
+            showMessage("ไม่สามารถบันทึกได้: ผู้ใช้งานยังไม่ได้รับการรับรอง", "error");
+            return;
+        }
+
+        submitBtn.disabled = true;
+        submitText.classList.add('hidden');
+        submitLoading.classList.remove('hidden');
+
+        try {
+            let imageUrl = null;
+            if (imageFile) {
+                const storagePath = `checkin_images/${userId}/${Date.now()}_${imageFile.name}`;
+                const storageRef = ref(storage, storagePath);
+                await uploadBytes(storageRef, imageFile);
+                imageUrl = await getDownloadURL(storageRef);
+            }
+
+            const collectionPath = `/artifacts/${appId}/public/data/checkins`;
+            const docRef = await addDoc(collection(db, collectionPath), {
+                ...formData,
+                imageUrl,
+                timestamp: Date.now()
+            });
+            console.log("Document written with ID: ", docRef.id);
+            showMessage("บันทึกข้อมูลเรียบร้อยแล้ว!", "success");
+            checkinForm.reset();
+            imagePreview.src = '#';
+            imagePreviewContainer.classList.add('hidden');
+            
+        } catch (e) {
+            console.error("Error adding document: ", e);
+            showMessage("เกิดข้อผิดพลาดในการบันทึกข้อมูล", "error");
+        } finally {
+            submitBtn.disabled = false;
+            submitText.classList.remove('hidden');
+            submitLoading.classList.add('hidden');
+        }
+    }
+
+    checkinForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        const formData = {
+            guestName: document.getElementById('guestName').value,
+            bookingName: document.getElementById('bookingName').value,
+            checkinTime: document.getElementById('checkinTime').value,
+            roomNumber: document.getElementById('roomNumber').value,
+            breakfastTime: document.getElementById('breakfastTime').value || null,
+            totalAmount: parseFloat(document.getElementById('totalAmount').value) || 0,
+            paidTransfer: parseFloat(document.getElementById('paidTransfer').value) || 0,
+            paidCash: parseFloat(document.getElementById('paidCash').value) || 0,
+            depositTransfer: parseFloat(document.getElementById('depositTransfer').value) || 0,
+            depositCash: parseFloat(document.getElementById('depositCash').value) || 0,
+            notes: document.getElementById('notes').value || null,
+        };
+        
+        const imageFile = document.getElementById('imageFile').files[0];
+        
+        await saveCheckin(formData, imageFile);
+    });
+
+    function setupRealtimeListener() {
+        if (!userId) return;
+
+        const collectionPath = `/artifacts/${appId}/public/data/checkins`;
+        const q = query(collection(db, collectionPath));
+        
+        onSnapshot(q, (querySnapshot) => {
+            const checkins = [];
+            querySnapshot.forEach((doc) => {
+                checkins.push({ id: doc.id, ...doc.data() });
+            });
+            renderCheckinList(checkins);
+        });
+    }
+
+    function renderCheckinList(data) {
+        checkinList.innerHTML = ''; // Clear previous data
+        if (data.length === 0) {
+            emptyState.classList.remove('hidden');
+        } else {
+            emptyState.classList.add('hidden');
+            data.sort((a, b) => b.timestamp - a.timestamp);
+            data.forEach(item => {
+                const totalPaid = (item.paidTransfer + item.paidCash).toFixed(2);
+                const totalDeposit = (item.depositTransfer + item.depositCash).toFixed(2);
+                
+                const imageHtml = item.imageUrl ? 
+                    `<img src="${item.imageUrl}" alt="รูปภาพการเช็คอิน" class="w-24 h-24 object-cover rounded-lg shadow-md">` :
+                    `<div class="w-24 h-24 bg-gray-200 rounded-lg flex items-center justify-center text-gray-500 text-xs">ไม่มีรูป</div>`;
+                
+                const itemHtml = `
+                    <div class="summary-item bg-gray-50 rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between shadow-sm">
+                        <div class="flex-shrink-0 mr-4">
+                            ${imageHtml}
+                        </div>
+                        <div class="flex-grow">
+                            <h3 class="text-lg text-blue-600"><strong>ชื่อ:</strong> ${item.guestName}</h3>
+                            <p class="text-sm text-gray-600"><strong>ห้อง:</strong> ${item.roomNumber} &bull; <strong>เวลา:</strong> ${item.checkinTime}</p>
+                        </div>
+                        <div class="mt-2 sm:mt-0 text-sm text-right flex items-center space-x-2">
+                            <div>
+                                <p><strong>ยอดชำระ:</strong> ${totalPaid} บาท</p>
+                                <p><strong>มัดจำ:</strong> ${totalDeposit} บาท</p>
+                            </div>
+                            <button class="delete-btn" data-id="${item.id}">ลบ</button>
+                        </div>
+                    </div>
+                `;
+                checkinList.innerHTML += itemHtml;
+            });
+            
+            // Add event listeners to all delete buttons
+            document.querySelectorAll('.delete-btn').forEach(button => {
+                button.addEventListener('click', (e) => {
+                    const docId = e.target.dataset.id;
+                    showDeleteModal(docId);
+                });
+            });
+        }
+    }
+
+    // --- Delete Confirmation Modal Logic ---
+    let docToDeleteId = null;
+
+    function showDeleteModal(docId) {
+        docToDeleteId = docId;
+        deleteModal.style.display = 'flex';
+    }
+
+    function hideDeleteModal() {
+        docToDeleteId = null;
+        deleteModal.style.display = 'none';
+    }
+
+    cancelDeleteBtn.addEventListener('click', hideDeleteModal);
+
+    confirmDeleteBtn.addEventListener('click', async () => {
+        if (docToDeleteId) {
+            await deleteCheckin(docToDeleteId);
+            hideDeleteModal();
+        }
+    });
+
+    async function deleteCheckin(docId) {
+        if (!userId) {
+            showMessage("ไม่สามารถลบได้: ผู้ใช้งานยังไม่ได้รับการรับรอง", "error");
+            return;
+        }
+
+        try {
+            const collectionPath = `/artifacts/${appId}/public/data/checkins`;
+            await deleteDoc(doc(db, collectionPath, docId));
+            showMessage("ลบข้อมูลเรียบร้อยแล้ว!", "success");
+        } catch (e) {
+            console.error("Error removing document: ", e);
+            showMessage("เกิดข้อผิดพลาดในการลบข้อมูล", "error");
+        }
+    }
+
+    // --- Utility Functions ---
+    function showMessage(message, type) {
+        messageBox.textContent = message;
+        messageBox.className = '';
+        messageBox.classList.add(type);
+        messageBox.classList.add('messageBox');
+        messageBox.style.display = 'block';
+        setTimeout(() => {
+            messageBox.style.opacity = '1';
+        }, 10);
+        setTimeout(() => {
+            messageBox.style.opacity = '0';
+            setTimeout(() => {
+                messageBox.style.display = 'none';
+            }, 500);
+        }, 3000);
+    }
+</script>
+</body>
+</html>
